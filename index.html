@@ -32,7 +32,7 @@ h2{font:italic 400 clamp(42px,11vw,96px)/1.05 var(--serif);padding:0 20px;text-w
 .k{display:flex;align-items:center;gap:12px;padding:0 20px;margin-bottom:8px;color:var(--gold);font-size:11px;letter-spacing:.32em;text-transform:uppercase}
 .k:after{content:'';height:1px;background:#c9a46a44;flex:1}
 .lead{padding:6px 20px 26px;color:var(--dim);max-width:52ch}
-.rv{opacity:0;translate:0 50px;transition:opacity .9s,translate 1s cubic-bezier(.16,1,.3,1)}
+.rv{opacity:0;translate:0 16px;transition:opacity .9s,translate 1s cubic-bezier(.16,1,.3,1)}
 .rv.in{opacity:1;translate:0}
 /* khung chạy nền */
 .stage{position:relative;height:min(160vw,78svh);overflow:hidden;background:#060404;cursor:pointer}
@@ -43,7 +43,7 @@ h2{font:italic 400 clamp(42px,11vw,96px)/1.05 var(--serif);padding:0 20px;text-w
 .lay .bk{filter:blur(28px) brightness(.45);scale:1.2}
 .lay .ph{object-fit:contain}
 .lay.on .ph{animation:kb 6s ease-out both}
-@keyframes kb{from{scale:1}to{scale:1.07}}
+@keyframes kb{from{translate:-1.2% 0}to{translate:1.2% 0}}
 @media(min-aspect-ratio:1/1){.stage:not(.wide){height:80vh}.stage:not(.wide) .lay video:not(.bk){object-fit:contain}}
 .dots{display:flex;gap:5px;padding:10px 20px 0}
 .dots i{flex:1;height:2px;background:#f4ece122}
@@ -91,7 +91,7 @@ footer a{display:block;color:var(--gold);font-size:clamp(18px,4.6vw,30px);margin
 <body>
 <nav id="nav"></nav>
 <header class="hero">
- <video id="hv" src="m/f_mau.mp4" poster="m/f_mau.jpg" muted autoplay loop playsinline></video>
+ <video id="hv" src="m/hero.mp4" poster="m/f_mau.jpg" muted autoplay loop playsinline webkit-playsinline preload="auto"></video>
  <div class="t"><h1>Beauty</h1><p>Nguyễn Thành Phát · Videographer &amp; Editor</p>
   <div class="btns"><button class="btn" id="snd">Bật tiếng</button><button class="btn" data-play="mau">▶ Xem trọn video</button></div></div>
 </header>
@@ -133,31 +133,66 @@ const S=[
 ['bts','Hậu trường',head('bts','Behind the scenes','Sau ống kính','')+stage('*bts3,pt4,ht1,*bts0,ht2,*bts2,*bts1','ht2')+reel(['pt4','ht1','ht2'],'bts')]];
 $('#main').innerHTML=S.map(([id,,h])=>`<section id="${id}">${h}</section>`).join('');
 $('#nav').innerHTML=S.map(([id,n])=>`<a href="#${id}">${n}</a>`).join('')+'<a href="#lienhe">Liên hệ</a>';
-const play=v=>v.play().catch(()=>{}),load=v=>{if(!v.getAttribute('src'))v.src=v.dataset.s};
-/* video nền: chỉ chạy khi nhìn thấy */
-const vio=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){load(v);play(v)}else v.pause()}),{threshold:.2});
-$$('.arch video,.tri video').forEach(v=>vio.observe(v));
+/* video nền: chỉ vài khung đang nhìn thấy được chạy, khung ở xa thì nhả bộ nhớ */
+const phone=matchMedia('(max-width:820px),(pointer:coarse)').matches;
+let boxOpen=false,still=false;
+const load=v=>{if(!v.getAttribute('src')){v.preload='auto';v.src=v.dataset.s}};
+const free=v=>{if(v.getAttribute('src')){v.pause();v.removeAttribute('src');v.load()}};
+const play=v=>{if(still)return;load(v);v.muted=true;if(v.paused)v.play().catch(()=>{})};
+/* trình duyệt trong app (Zalo, Messenger…) tự phóng to video: dừng video nền, chỉ giữ ảnh */
+document.addEventListener('webkitbeginfullscreen',e=>{const v=e.target;if(v.closest('#st'))return;still=true;v.webkitExitFullscreen&&v.webkitExitFullscreen();$$('video').forEach(x=>{if(!x.closest('#st'))x.pause()})},true);
 /* sân khấu chuyển cảnh */
-$$('.stage').forEach(s=>{
- const list=s.dataset.list.split(','),dots=s.nextElementSibling;let i=0,timer,made=false;
- const make=()=>{made=true;s.innerHTML=list.map(n=>n[0]==='*'?`<div class="lay"><img class="bk" src="m/${n.slice(1)}.jpg" alt=""><img class="ph" src="m/${n.slice(1)}.jpg" alt=""></div>`:`<div class="lay"><video data-s="m/${n}.mp4" poster="m/${n}.jpg" muted loop playsinline preload="none"></video></div>`).join('')};
+const STAGES=$$('.stage').map(s=>{
+ const list=s.dataset.list.split(','),dots=s.nextElementSibling;
+ s.innerHTML=list.map(n=>n[0]==='*'?`<div class="lay"><img class="bk" loading="lazy" src="m/${n.slice(1)}.jpg" alt=""><img class="ph" loading="lazy" src="m/${n.slice(1)}.jpg" alt=""></div>`:`<div class="lay"><video data-s="m/${n}.mp4" poster="m/${n}.jpg" muted loop playsinline webkit-playsinline disablepictureinpicture preload="none"></video></div>`).join('');
  dots.innerHTML=list.map(()=>'<i></i>').join('');
- const go=k=>{i=k%list.length;$$('.lay',s).forEach((l,j)=>{l.classList.toggle('on',j===i);const v=$('video',l);if(v){if(j===i){load(v);play(v)}else setTimeout(()=>{if(i!==j)v.pause()},1200)}});[...dots.children].forEach((d,j)=>d.classList.toggle('on',j===i))};
- new IntersectionObserver(([e])=>{clearInterval(timer);if(e.isIntersecting){if(!made)make();requestAnimationFrame(()=>go(i));timer=setInterval(()=>go(i+1),4800)}else $$('video',s).forEach(v=>v.pause())},{threshold:.15}).observe(s);
- if(s.dataset.full)s.onclick=()=>open([/^pt2[ab]/.test(list[i])?'pt2':s.dataset.full],0)});
+ const u={el:s,list,i:0,t:0,on:false,lays:$$('.lay',s),vids:$$('video',s)};
+ u.vid=k=>$('video',u.lays[k]);
+ u.show=k=>{u.i=(k+list.length)%list.length;u.t=0;u.lays.forEach((l,j)=>l.classList.toggle('on',j===u.i));[...dots.children].forEach((d,j)=>d.classList.toggle('on',j===u.i));
+  const v=u.vid(u.i);if(v&&u.on){if(v.currentTime>0)v.currentTime=0;play(v)}
+  setTimeout(()=>u.vids.forEach(x=>{if(x!==u.vid(u.i))x.pause()}),1200)};
+ u.show(0);
+ /* bấm vào khung: mở đúng clip đang hiện */
+ if(s.dataset.full)s.onclick=()=>{const n=list[u.i].replace('*',''),k={tvc1:'tvc',tvc2:'tvc',pt2a:'pt2',pt2b:'pt2',sk1:'sk',sk2:'sk'}[n]||n;open([DUR[k]?k:s.dataset.full],0)};
+ return u});
+const UNITS=[...STAGES,...$$('.arch,.tri').map(el=>({el,vids:$$('video',el),on:false}))];
+function pick(){
+ if(boxOpen||document.hidden)return;
+ const H=innerHeight,seen=UNITS.map(u=>{const r=u.el.getBoundingClientRect();return{u,r,q:Math.max(0,Math.min(r.bottom,H)-Math.max(r.top,0))/Math.min(r.height||1,H)}});
+ const act=seen.filter(x=>x.q>=.35).sort((a,b)=>b.q-a.q).slice(0,phone?2:3).map(x=>x.u);
+ seen.forEach(({u,r})=>{u.on=act.includes(u);
+  const cur=u.lays?[u.vid(u.i)].filter(Boolean):u.vids;
+  if(u.on)cur.forEach(play);
+  else{u.vids.forEach(v=>v.pause());
+   if(r.top>H*2||r.bottom<-H)u.vids.forEach(free);else if(r.top<H*1.6&&r.bottom>-H*.3)cur.forEach(load)}});
+}
+/* chỉ chuyển cảnh khi clip hiện tại đã chạy đủ và clip kế tiếp đã tải xong */
+setInterval(()=>{if(boxOpen||document.hidden)return;pick();
+ STAGES.forEach(u=>{if(!u.on||u.list.length<2)return;
+  const v=u.vid(u.i);if(v&&!still&&(v.paused||v.readyState<3))return;
+  u.t+=.25;const k=(u.i+1)%u.list.length,n=u.vid(k);
+  if(u.t>=2){if(n&&!still)load(n);if(phone)u.vids.forEach(x=>{if(x!==v&&x!==n)free(x)})}
+  if(u.t>=4.8&&(!n||still||n.readyState>=3||n.error||u.t>=12))u.show(k)})},250);
+let raf=0;const soon=()=>{raf||(raf=requestAnimationFrame(()=>{raf=0;pick()}))};
+addEventListener('scroll',soon,{passive:true});addEventListener('resize',soon);addEventListener('touchend',soon,{passive:true});
+pick();
 $('.tri').onclick=e=>{const d=e.target.closest('.tri>div');if(d)$$('.tri>div').forEach(x=>x.classList.toggle('on',x===d))};
 /* xem trọn */
-let group=[],cur=0,back=[];
-function open(g,i){if(!$('#box').classList.contains('on'))back=$$('video').filter(v=>!v.paused);back.forEach(v=>v.pause());
+let group=[],cur=0;
+function open(g,i){boxOpen=true;$('#hv').pause();UNITS.forEach(u=>u.vids.forEach(free));
  group=g;cur=(i+g.length)%g.length;const k=g[cur];$('#box').classList.add('on');document.body.style.overflow='hidden';
- $('#st').innerHTML=`<video src="m/f_${k}.mp4" poster="m/f_${k}.jpg" controls playsinline autoplay></video>`;play($('#st video'));
+ const old=$('#st video');if(old){old.pause();old.removeAttribute('src');old.load()}
+ $('#st').innerHTML=`<video src="m/f_${k}.mp4" poster="m/f_${k}.jpg" controls playsinline autoplay preload="auto"></video>`;$('#st video').play().catch(()=>{});
  $('#nm').textContent=V[k];$('#pv').hidden=$('#nx').hidden=g.length<2}
-function close(){$('#box').classList.remove('on');$('#st').innerHTML='';document.body.style.overflow='';back.forEach(play)}
+function close(){if(!boxOpen)return;const v=$('#st video');if(v){v.pause();v.removeAttribute('src');v.load()}
+ $('#box').classList.remove('on');$('#st').innerHTML='';document.body.style.overflow='';boxOpen=false;heroRun();pick()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(!b)return;const g=$$(`[data-play][data-g="${b.dataset.g}"]`).map(x=>x.dataset.play),u=[...new Set(g.length?g:[b.dataset.play])];open(u,u.indexOf(b.dataset.play))});
 $('#x').onclick=close;$('#pv').onclick=()=>open(group,cur-1);$('#nx').onclick=()=>open(group,cur+1);
 addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-$('#snd').onclick=()=>{const v=$('#hv');v.muted=!v.muted;$('#snd').textContent=v.muted?'Bật tiếng':'Tắt tiếng';play(v)};
-new IntersectionObserver(([e])=>{const v=$('#hv');if(e.isIntersecting)play(v);else v.pause()},{threshold:.2}).observe($('.hero'));
+$('#snd').onclick=()=>{const v=$('#hv');v.muted=!v.muted;$('#snd').textContent=v.muted?'Bật tiếng':'Tắt tiếng';v.play().catch(()=>{})};
+let heroSeen=true;const heroRun=()=>{const v=$('#hv');if(heroSeen&&!boxOpen&&!still&&!document.hidden)v.play().catch(()=>{});else v.pause()};
+new IntersectionObserver(([e])=>{heroSeen=e.isIntersecting;heroRun()},{threshold:.2}).observe($('.hero'));
+document.addEventListener('visibilitychange',()=>{heroRun();if(document.hidden)UNITS.forEach(u=>u.vids.forEach(v=>v.pause()));else pick()});
 const rio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');rio.unobserve(e.target)}}),{rootMargin:'0px 0px -8% 0px'});
 $$('.rv').forEach(x=>rio.observe(x));
 const nio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){$$('#nav a').forEach(a=>a.classList.toggle('cur',a.hash==='#'+e.target.id));const a=$('#nav a.cur');a&&$('#nav').scrollTo({left:a.offsetLeft-innerWidth/2,behavior:'smooth'})}}),{rootMargin:'-45% 0px -50% 0px'});
